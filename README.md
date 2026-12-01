@@ -75,7 +75,7 @@ src/gis_collector/
     skipped.py               styles.json, detail-endpoint-ы, static_image (ничего не собирают)
     registry.py              порядок стратегий; новый тип источника = новый класс + register()
   cli.py / __main__.py       gis-collector plan|collect
-tests/                       54 теста (fake-«интернет» в tests/world.py, MVT-энкодер для тестов)
+tests/                       65 тестов (fake-«интернет» в tests/world.py, MVT-энкодер для тестов)
 ```
 
 ## Как это работает
@@ -141,7 +141,7 @@ tests/                       54 теста (fake-«интернет» в tests/w
 ## Разработка
 
 ```bash
-pytest                    # 54 теста, сеть не нужна
+pytest                    # 65 тестов, сеть не нужна
 mypy                      # strict
 ruff check src tests
 ```

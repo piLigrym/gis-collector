@@ -35,7 +35,7 @@ _TOKEN = re.compile(
     | \[['"](?P<quoted>[^'"]+)['"]\]    # ['name']
     | \[\?\(\s*@\.(?P<fkey>[A-Za-z_][\w\-]*)\s*
         (?P<op>==|!=|<=|>=|<|>)\s*
-        (?P<literal>'[^']*'|"[^"]*"|-?\d+(?:\.\d+)?|true|false|null)
+        (?P<literal>'[^']*'|"[^"]*"|-?(?:0|[1-9]\d*)(?:\.\d+)?|true|false|null)
       \s*\)\]                           # [?(@.key != 'value')]
     """,
     re.VERBOSE,
@@ -65,6 +65,9 @@ class _Step:
         """Filter predicate. A missing key only satisfies ``!=``."""
         value = node.get(self.key, _MISSING) if isinstance(node, dict) else _MISSING
         if value is _MISSING:
+            return self.op == "!="
+        if isinstance(value, bool) != isinstance(self.literal, bool):
+            # Python treats True == 1; JSONPath does not.
             return self.op == "!="
         try:
             return bool(_OPERATORS[self.op](value, self.literal))

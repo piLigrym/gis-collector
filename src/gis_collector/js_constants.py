@@ -9,6 +9,7 @@ Declarations whose value is not a JSON literal (functions, expressions) are skip
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -16,6 +17,8 @@ from gis_collector.exceptions import DecodeError
 
 _DECLARATION = re.compile(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*")
 _DECODER = json.JSONDecoder()
+
+logger = logging.getLogger(__name__)
 
 
 def parse_js_constants(text: str) -> dict[str, Any]:
@@ -25,7 +28,11 @@ def parse_js_constants(text: str) -> dict[str, Any]:
     while (match := _DECLARATION.search(text, pos)) is not None:
         try:
             value, end = _DECODER.raw_decode(text, match.end())
-        except ValueError:
+        except ValueError as exc:
+            if text[match.end() : match.end() + 1] in ("{", "["):
+                # Looks like data but is not strict JSON (trailing comma, unquoted keys,
+                # comments): say so instead of silently yielding zero records later.
+                logger.warning("JS constant %s is not a JSON literal: %s", match.group(1), exc)
             pos = match.end()
             continue
         constants[match.group(1)] = value

@@ -27,3 +27,12 @@ def test_decode_handles_bom_and_rejects_empty() -> None:
         decode_js_constants(b"function f() {}", "u")
     with pytest.raises(DecodeError):
         decode_js_constants(b"\xff\xd8\xff", "u")  # e.g. a JPEG
+
+
+def test_non_json_literal_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    from gis_collector import js_constants
+
+    warnings: list[tuple[object, ...]] = []
+    monkeypatch.setattr(js_constants.logger, "warning", lambda *a: warnings.append(a))
+    assert parse_js_constants('const A = {"a": 1,};\nconst B = 2;') == {"B": 2}
+    assert [w[1] for w in warnings] == ["A"]  # B = 2 is fine; only the broken literal warns

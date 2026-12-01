@@ -359,3 +359,13 @@ def test_meteo_js_constants_filters_and_rasters(fake, make_collector, specs) -> 
     assert post.geometry == {"type": "Point", "coordinates": [31.3, 51.49]}
     station = next(f for f in report.features if f.properties.get("i") == 33135)
     assert station.geometry == {"type": "Point", "coordinates": [31.25, 51.47]}
+
+
+def test_region_filter_keeps_geometryless_records_only_without_declared_geometry(
+    fake, make_collector, specs
+) -> None:
+    eco = specs["ecozagroza_chernihiv"]
+    url = eco.endpoints[0].url
+    fake.add("GET", url, [{"id": 1, "latitude": None, "longitude": None}])
+    report = make_collector().run([eco])
+    assert report.ok and not report.features  # declared point geometry, no coords → dropped

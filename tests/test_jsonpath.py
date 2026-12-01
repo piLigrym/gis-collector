@@ -59,3 +59,11 @@ def test_filter() -> None:
 def test_filter_with_spaces_and_description_suffix() -> None:
     data = {"a": [{"k": "x y"}, {"k": "z"}]}
     assert extract(data, "$.a[?(@.k == 'x y')] (records with spaces)") == [{"k": "x y"}]
+
+
+def test_filter_literal_edge_cases() -> None:
+    data = {"a": [{"b": True}, {"b": 1}, {"b": 0}]}
+    assert extract(data, "$.a[?(@.b == 1)]") == [{"b": 1}]
+    assert extract(data, "$.a[?(@.b == true)]") == [{"b": True}]
+    with pytest.raises(SpecError):
+        extract(data, "$.a[?(@.b == 01)]")

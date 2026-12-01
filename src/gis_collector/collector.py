@@ -237,7 +237,7 @@ class GisCollector:
     def _collect_endpoint(
         self, strategy: CollectionStrategy, task: CollectionTask, ctx: RunContext
     ) -> list[Feature]:
-        feature_filter = self._build_filter(task.source)
+        feature_filter = self._build_filter(task.source, task.endpoint)
         features: list[Feature] = []
         dropped = 0
         for feature in strategy.collect(task, ctx):
@@ -254,13 +254,18 @@ class GisCollector:
             )
         return features
 
-    def _build_filter(self, source: SourceSpec) -> FeatureFilter | None:
+    def _build_filter(self, source: SourceSpec, endpoint: EndpointSpec) -> FeatureFilter | None:
         if source.area_constraint is not None:
             region_name = source.area_constraint.name
         elif source.source_id in self.settings.region_filter_sources:
             region_name = self.settings.default_region_name
         else:
             return None
-        # Records without coordinates (forecasts, warnings keyed by region code, most of
-        # DREAM) cannot be located, so a spatial filter has no grounds to drop them.
-        return RegionPolygonFilter(self._boundary.region(region_name), keep_without_geometry=True)
+        # Endpoints that declare no geometry (forecasts, warnings keyed by region code)
+        # cannot be located, so a spatial filter has no grounds to drop their records.
+        # Where the spec does declare geometry, a record without coordinates is still
+        # dropped: it cannot be proven to lie inside the region.
+        return RegionPolygonFilter(
+            self._boundary.region(region_name),
+            keep_without_geometry=endpoint.geometry is None,
+        )
