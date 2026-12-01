@@ -10,7 +10,11 @@ from gis_collector.strategies.base import CollectionStrategy
 from gis_collector.strategies.dream import DreamStrategy
 from gis_collector.strategies.json_api import JsonApiStrategy
 from gis_collector.strategies.overpass import OverpassStrategy
-from gis_collector.strategies.skipped import ConsumedDetailStrategy, MetadataStrategy
+from gis_collector.strategies.skipped import (
+    ConsumedDetailStrategy,
+    MetadataStrategy,
+    StaticImageStrategy,
+)
 from gis_collector.strategies.templated import TemplatedStrategy
 from gis_collector.strategies.tiles import TileStrategy
 
@@ -43,6 +47,7 @@ def build_default_registry() -> StrategyRegistry:
     return StrategyRegistry(
         [
             MetadataStrategy(),
+            StaticImageStrategy(),
             DreamStrategy(),
             ConsumedDetailStrategy(),
             TileStrategy(),

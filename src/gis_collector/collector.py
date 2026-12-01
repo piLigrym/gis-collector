@@ -261,4 +261,6 @@ class GisCollector:
             region_name = self.settings.default_region_name
         else:
             return None
-        return RegionPolygonFilter(self._boundary.region(region_name))
+        # Records without coordinates (forecasts, warnings keyed by region code, most of
+        # DREAM) cannot be located, so a spatial filter has no grounds to drop them.
+        return RegionPolygonFilter(self._boundary.region(region_name), keep_without_geometry=True)

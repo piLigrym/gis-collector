@@ -15,6 +15,7 @@ from world import (
     register_dream,
     register_earthdata,
     register_ecozagroza,
+    register_meteo,
     register_overpass,
 )
 
@@ -337,3 +338,24 @@ def test_source_selection_and_inaccessible(fake, make_collector, specs) -> None:
     report = collector.run([down])
     assert report.endpoints[0].status == "skipped" and not report.features
     assert not fake.calls
+
+
+# ----------------------------------------------------------------------- meteo
+
+
+def test_meteo_js_constants_filters_and_rasters(fake, make_collector, specs) -> None:
+    register_meteo(fake)
+    report = make_collector().run([specs["meteo"]])
+    assert report.ok
+    by_url = {e.endpoint.removeprefix("GET https://www.meteo.gov.ua"): e for e in report.endpoints}
+    assert by_url["/ua/_hydro-posts.js"].features == 1  # Rakhiv is outside the region
+    assert by_url["/ua/_meteo-stations.js"].features == 1  # string coordinates are parsed
+    assert by_url["/fmi.json"].features == 2  # no geometry → kept by the region filter
+    assert by_url["/ua/_attns-hydro.json"].features == 1  # L == "sb" filtered by container
+    assert by_url["/f/fire/Fire_Current.png"].status == "skipped"
+    assert not fake.calls_to(".png") and not fake.calls_to(".jpg")
+
+    post = next(f for f in report.features if f.properties.get("P") == "Чернігів")
+    assert post.geometry == {"type": "Point", "coordinates": [31.3, 51.49]}
+    station = next(f for f in report.features if f.properties.get("i") == 33135)
+    assert station.geometry == {"type": "Point", "coordinates": [31.25, 51.47]}

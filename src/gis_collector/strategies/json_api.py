@@ -1,7 +1,9 @@
 """Plain JSON REST endpoints: single response or ``page_number`` pagination.
 
-Covers ecozagroza (flat array of sensors with lat/lon fields) and NASA CMR
+Covers ecozagroza (flat array of sensors with lat/lon fields), NASA CMR
 (``$.feed.entry`` with polygon footprints), and any future endpoint of this shape.
+``access_class: embedded_js`` endpoints (JSON literals assigned to JS constants,
+e.g. meteo.gov.ua station lists) are decoded with :mod:`gis_collector.js_constants`.
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from collections.abc import Iterator
 from typing import Any
 
 from gis_collector.geo.extractors import SpecGeometryExtractor
+from gis_collector.http.client import Response
+from gis_collector.js_constants import decode_js_constants
 from gis_collector.models import EndpointSpec, Feature
 from gis_collector.projection import AttributeProjector
 from gis_collector.strategies.base import (
@@ -95,7 +99,7 @@ class JsonApiStrategy(CollectionStrategy):
                 response = ctx.http.post_form(endpoint.url, data=query, headers=headers)
             else:
                 response = ctx.http.get(endpoint.url, params=query, headers=headers)
-            items = list(iter_container_items(response.json(), endpoint.container))
+            items = list(iter_container_items(_decode(response, endpoint), endpoint.container))
             yield from items
             yielded += len(items)
             if not paged or not items:
@@ -109,3 +113,9 @@ class JsonApiStrategy(CollectionStrategy):
                 logger.warning("%s: stopped at max_pages=%d", endpoint.url, page)
                 return
             page += 1
+
+
+def _decode(response: Response, endpoint: EndpointSpec) -> Any:
+    if endpoint.access_class == "embedded_js":
+        return decode_js_constants(response.content, response.url)
+    return response.json()
