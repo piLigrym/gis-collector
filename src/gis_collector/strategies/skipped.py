@@ -26,6 +26,24 @@ class MetadataStrategy(CollectionStrategy):
         return "metadata endpoint (used as helper, not a data source)"
 
 
+class StaticImageStrategy(CollectionStrategy):
+    """``static_image`` endpoints (PNG/JPEG maps, satellite pictures) are not features.
+
+    They are plain rasters without georeferencing, so nothing can be extracted from them.
+    """
+
+    name = "static_image"
+
+    def supports(self, endpoint: EndpointSpec) -> bool:
+        return endpoint.access_class == "static_image"
+
+    def collect(self, task: CollectionTask, ctx: RunContext) -> Iterator[Feature]:
+        return iter(())
+
+    def skip_reason(self, endpoint: EndpointSpec) -> str | None:
+        return "static raster image without georeferencing (no features to extract)"
+
+
 class ConsumedDetailStrategy(CollectionStrategy):
     """``role: detail`` endpoints are fetched by the paired index endpoint."""
 

@@ -37,3 +37,33 @@ def test_attribute_semantics() -> None:
 def test_unsupported_syntax() -> None:
     with pytest.raises(SpecError):
         extract(DATA, "$..deep")
+
+
+def test_object_wildcard() -> None:
+    data = {"HYDRO_POSTS": {"1": {"P": "a"}, "2": {"P": "b"}}, "data": {"710735": [1, 2]}}
+    assert extract(data, "$.HYDRO_POSTS.*") == [{"P": "a"}, {"P": "b"}]
+    assert extract(data, "$.HYDRO_POSTS[*].P") == ["a", "b"]
+    assert extract(data, "$.data.*[*]") == [1, 2]
+    assert has_wildcard("$.a.*")
+
+
+def test_filter() -> None:
+    data = {"OBJ": [[{"L": "0_hb", "R": 35}, {"L": "sb", "R": 9}, {"R": 1}], []]}
+    assert extract(data, "$.OBJ[*][?(@.L != 'sb')]") == [{"L": "0_hb", "R": 35}, {"R": 1}]
+    assert extract(data, '$.OBJ[*][?(@.L == "sb")].R') == [9]
+    assert extract(data, "$.OBJ[*][?(@.R >= 9)].R") == [35, 9]
+    assert extract(data, "$.OBJ[*][?(@.L < 3)]") == []  # type mismatch never matches
+    assert has_wildcard("$.OBJ[?(@.R == 1)]")
+
+
+def test_filter_with_spaces_and_description_suffix() -> None:
+    data = {"a": [{"k": "x y"}, {"k": "z"}]}
+    assert extract(data, "$.a[?(@.k == 'x y')] (records with spaces)") == [{"k": "x y"}]
+
+
+def test_filter_literal_edge_cases() -> None:
+    data = {"a": [{"b": True}, {"b": 1}, {"b": 0}]}
+    assert extract(data, "$.a[?(@.b == 1)]") == [{"b": 1}]
+    assert extract(data, "$.a[?(@.b == true)]") == [{"b": True}]
+    with pytest.raises(SpecError):
+        extract(data, "$.a[?(@.b == 01)]")

@@ -1,4 +1,4 @@
-"""All six real spec files through the full pipeline, CLI included."""
+"""All real spec files through the full pipeline, CLI included."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from gis_collector.collector import GisCollector
 
 def test_all_specs_are_supported(fake: FakeHttpClient, make_collector, specs) -> None:
     register_all(fake)
-    report = make_collector().run(list(specs.values()))
+    report = make_collector().run([s for s in specs.values() if s.accessible])
 
     assert report.ok, [e.model_dump() for e in report.failed]
     assert all(e.strategy for e in report.endpoints)  # every endpoint resolved to a strategy
@@ -30,6 +30,7 @@ def test_all_specs_are_supported(fake: FakeHttpClient, make_collector, specs) ->
         "ecozagroza_chernihiv": 3,
         "osm_chernihiv": 4,
         "overpass": 5,
+        "meteo": 6,
     }
 
 
@@ -56,7 +57,7 @@ def test_plan_resolves_every_endpoint(specs) -> None:
 
     collector._registry = build_default_registry()
     rows = collector.plan(list(specs.values()))
-    assert len(rows) == 14 and all(r.strategy and not r.problem for r in rows)
+    assert len(rows) == 28 and all(r.strategy and not r.problem for r in rows)
     assert {r.strategy for r in rows} == {
         "mvt_tiles",
         "metadata",
@@ -65,6 +66,7 @@ def test_plan_resolves_every_endpoint(specs) -> None:
         "consumed_detail",
         "json_api",
         "overpass",
+        "static_image",
     }
 
 
@@ -133,3 +135,19 @@ def test_cli_writes_all_formats(
     collection = json.loads(out_geo.read_text(encoding="utf-8"))
     assert collection["type"] == "FeatureCollection"
     assert collection["features"][0]["properties"]["source_id"] == "ecozagroza_chernihiv"
+
+
+def test_null_spec_fields_fall_back_to_defaults() -> None:
+    from gis_collector.models import SourceSpec
+
+    spec = SourceSpec.model_validate(
+        {
+            "source_id": "s",
+            "auth": None,
+            "endpoints": [{"url": "https://x", "pagination": None, "params": None}],
+        }
+    )
+    assert spec.auth == "none"
+    assert spec.endpoints[0].pagination == "none" and spec.endpoints[0].params == {}
+    with pytest.raises(ValueError):
+        SourceSpec.model_validate({"source_id": "s", "endpoints": [{"url": None}]})

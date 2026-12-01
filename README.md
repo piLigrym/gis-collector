@@ -53,7 +53,8 @@ src/gis_collector/
   projection.py              spec.attributes → properties (+ приведение типов)
   filters.py                 фильтры результата (точка в полигоне области)
   auth.py                    auth: none | bearer (токен из Settings или переменной окружения)
-  jsonpath.py                мини-JSONPath без зависимостей ($, .a, [*], [n], [-1])
+  jsonpath.py                мини-JSONPath без зависимостей ($, .a, [*], .*, [n], [-1], [?(@.k != v)])
+  js_constants.py            разбор `const NAME = {...};` (embedded_js)
   concurrency.py             parallel_map с бюджетом ошибок
   http/                      HttpClient (Protocol) + HttpxClient: ретраи, Retry-After, rate limit
   geo/
@@ -66,15 +67,15 @@ src/gis_collector/
     boundary.py              граница области: файл → Nominatim (R71249) → BBOX
   strategies/
     base.py                  CollectionStrategy (ABC), RunContext, CollectionTask
-    json_api.py              JSON REST: ecozagroza, CMR (page_number)
+    json_api.py              JSON REST: ecozagroza, CMR (page_number), meteo (в т.ч. embedded_js)
     overpass.py              Overpass POST, ожидание слота, ретраи "runtime error"
     tiles.py                 MVT: перебор тайлов, дедупликация/склейка участков
     dream.py                 DREAM: cursor-индекс + детали + клиентский фильтр КАТОТТГ
     templated.py             {cadnum}-lookup (обогащение)
-    skipped.py               styles.json и detail-endpoint-ы (используются другими стратегиями)
+    skipped.py               styles.json, detail-endpoint-ы, static_image (ничего не собирают)
     registry.py              порядок стратегий; новый тип источника = новый класс + register()
   cli.py / __main__.py       gis-collector plan|collect
-tests/                       54 теста (fake-«интернет» в tests/world.py, MVT-энкодер для тестов)
+tests/                       65 тестов (fake-«интернет» в tests/world.py, MVT-энкодер для тестов)
 ```
 
 ## Как это работает
@@ -86,12 +87,13 @@ tests/                       54 теста (fake-«интернет» в tests/w
 | Endpoint | Стратегия |
 |---|---|
 | `access_class: public_metadata` | `metadata` (не источник; из `styles.json` читаются min/max zoom) |
+| `access_class: static_image` | `static_image` (растр без геопривязки — пропускается) |
 | `role: index` | `cursor_index_detail` (DREAM) |
 | `role: detail` | `consumed_detail` (собирается через index) |
 | URL с `{z}/{x}/{y}` | `mvt_tiles` |
 | POST + `data` + `/interpreter` | `overpass` |
 | URL с другими `{placeholder}` | `templated_lookup` |
-| остальное (`pagination: none/page_number`) | `json_api` |
+| остальное (`pagination: none/page_number`) | `json_api`; для `access_class: embedded_js` тело `const NAME = {...};` разбирается в `{NAME: ...}` |
 
 ### Формат результата
 
@@ -139,7 +141,7 @@ tests/                       54 теста (fake-«интернет» в tests/w
 ## Разработка
 
 ```bash
-pytest                    # 54 теста, сеть не нужна
+pytest                    # 65 тестов, сеть не нужна
 mypy                      # strict
 ruff check src tests
 ```

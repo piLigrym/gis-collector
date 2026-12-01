@@ -41,6 +41,23 @@ class Feature(BaseModel):
 class _SpecModel(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _null_means_default(cls, data: Any) -> Any:
+        """Treat an explicit ``null`` as "not given" for fields that have a non-null default.
+
+        Spec authors write ``"auth": null`` / ``"pagination": null`` meaning "none";
+        required fields (``url``, ``source_id``) are left alone so they still fail loudly.
+        """
+        if not isinstance(data, dict):
+            return data
+        defaulted = {
+            name
+            for name, field in cls.model_fields.items()
+            if not field.is_required() and field.get_default(call_default_factory=True) is not None
+        }
+        return {k: v for k, v in data.items() if not (v is None and k in defaulted)}
+
 
 class AttributeSpec(_SpecModel):
     """An attribute to extract. ``name`` may be a dotted JSONPath-like path."""

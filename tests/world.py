@@ -365,10 +365,54 @@ def register_dream(fake: FakeHttpClient) -> None:
     fake.add("GET", re.compile(rf"{re.escape(DREAM)}/ideas/.+"), detail(ideas, f"{DREAM}/ideas/"))
 
 
+# ---------------------------------------------------------------------- meteo
+
+METEO = "https://www.meteo.gov.ua"
+
+# Real files are ``const NAME = {...};``; one post inside the region, one in Zakarpattia.
+HYDRO_POSTS_JS = (
+    "// generated\n"
+    'const HYDRO_POSTS = {"80144":{"R":"Десна","X":51.49,"Y":31.30,"P":"Чернігів"},'
+    '"44006":{"R":"Тиса","X":48.05,"Y":24.20,"P":"Рахів"}};\n'
+    "var helper = function () { return 1; };\n"
+)
+METEO_STATIONS_JS = (
+    'const METEO_OBLASTI = {"6":"Чернігівська","24":"Закарпатська"};\n'
+    'const METEO_STATIONS = {"1":{"i":33135,"o":6,"t":"Чернігів","x":"51.47","y":"31.25"},'
+    '"2":{"i":33645,"o":24,"t":"Ужгород","x":"48.63","y":"22.30"}};'
+)
+RADIO_POSTS_JS = 'const RADIO_POSTS = {"33233":{"P":"Ніжин","X":51.03,"Y":31.90,"H":126}};'
+
+
+def _warning(region: int, level: str) -> dict[str, Any]:
+    return {"O": 1, "U": "x", "R": region, "L": level, "A": [{"C": 1, "T": "t", "P": 1, "D": "d"}]}
+
+
+def register_meteo(fake: FakeHttpClient) -> None:
+    fake.add("GET", f"{METEO}/ua/_hydro-posts.js", HYDRO_POSTS_JS.encode())
+    fake.add("GET", f"{METEO}/ua/_meteo-stations.js", METEO_STATIONS_JS.encode())
+    fake.add("GET", f"{METEO}/ua/_radio-posts.js", RADIO_POSTS_JS.encode())
+    fake.add(
+        "GET",
+        f"{METEO}/fmi.json",
+        {
+            "dataTabs": {"latlon": "51.4982,31.2893"},
+            "data": {"710735": [{"name": "Chernihiv", "temperature": 1}, {"name": "Chernihiv"}]},
+        },
+    )
+    fake.add("GET", f"{METEO}/ua/_attns-meteo.json", {"MAP": "meteo", "OBJ": [[], []]})
+    fake.add(
+        "GET",
+        f"{METEO}/ua/_attns-hydro.json",
+        {"MAP": "hydro", "OBJ": [[_warning(35, "0_hb"), _warning(901, "sb")], []]},
+    )
+
+
 def register_all(fake: FakeHttpClient) -> FakeHttpClient:
     register_ecozagroza(fake)
     register_earthdata(fake)
     register_overpass(fake)
     register_cadastre(fake)
     register_dream(fake)
+    register_meteo(fake)
     return fake
